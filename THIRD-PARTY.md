@@ -55,8 +55,8 @@ The two 6809s are `lib/m6809/` and the scheduler `lib/sched/` (above).
 `src/mpcv.c`, `src/mprun.c`, `src/mpcard.c` and the sample code follow
 the cart's Time Pilot plugin, by Parrot Cart.
 
-Mappy is a trademark of Bandai Namco. The game is Namco's, 1983. This
-plugin contains none of the game.
+Mappy is a trademark of its owner. This plugin isn't made or approved by
+them. It contains none of the game.
 
 ## The plugin template's license
 

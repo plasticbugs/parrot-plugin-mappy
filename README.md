@@ -53,7 +53,7 @@ You can find MAME at https://www.mamedev.org. The zip reader follows Mark Adler'
 
 The plugin is by Parrot Cart, and it's free. Its source is here: https://github.com/plasticbugs/parrot-plugin-mappy
 
-Mappy is a trademark of Bandai Namco. Parrot Cart isn't connected with them. This plugin doesn't include any game ROMs.
+Mappy is a trademark of its owner. This plugin isn't made or approved by them. It doesn't include any game ROMs.
 
 ## Build it yourself
 
