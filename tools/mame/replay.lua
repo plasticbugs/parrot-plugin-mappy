@@ -6,7 +6,7 @@
 --   the screen kernel ('K' records)  a VDP write list at $A000 and the
 --     mailbox at $FF00; the next list once the kernel reports the last one
 --     run (ACK, or HELLO before its first: a read of $FF80 / $FFA0 | seq)
---   the frame kernel ('F' records)   a list at $C000, a new one for each
+--   the frame kernel ('F' records)   a list at $9000 ($C000 in older kernels), a new one for each
 --     read of $FFF0 | seq (one a TV frame); the controllers' reports
 --     ($FFC0-$FFEF, and controller 2's at $FF80-$FFAF with CONTROLLER2)
 --     are read and let go. Each list is checked for how the next one
@@ -38,6 +38,23 @@ local frames_kernel = lists[1].kind == "F"
 print(string.format("replay: %d lists for the %s kernel", #lists, frames_kernel and "frame" or "screen"))
 
 local prog = manager.machine.devices[":maincpu"].spaces["program"]
+-- where the frame kernel takes its list: LD HL,LIST after the frame start's
+-- seq select (OR $F0, LD L,A, LD A,(HL)); $9000 now, $C000 in older kernels
+local function frames_list_at()
+  for a = 0x8000, 0x8400 do
+    if prog:read_u8(a) == 0xF6 and prog:read_u8(a + 1) == 0xF0 and prog:read_u8(a + 2) == 0x6F
+       and prog:read_u8(a + 3) == 0x7E and prog:read_u8(a + 4) == 0x21 then
+      return prog:read_u8(a + 5) | prog:read_u8(a + 6) << 8
+    end
+  end
+  return 0xC000
+end
+-- the cart's reads: the selects ($FF80+) and the list (4K at $9000, or $C000-$FF7F)
+local function install_cart(name, fn)
+  local at = frames_list_at()
+  if at == 0xC000 then return { prog:install_read_tap(0xC000, 0xFFFF, name, fn) }, at end
+  return { prog:install_read_tap(0xFF80, 0xFFFF, name, fn), prog:install_read_tap(at, at + 0x0FFF, name .. "_list", fn) }, at
+end
 local at, cur = 0, nil          -- lists served so far, and the one being served
 local LINGER = 20                -- TV frames between the last list's end and the snapshot: MAME
                                 -- draws a frame as it goes, and skips some when it runs flat out
@@ -66,7 +83,8 @@ if frames_kernel then
   replay_frames = prog:install_read_tap(0x7000, 0x7000, "frames", function(offset, d, mask)
     reads = reads + 1
   end)
-  replay_tap = prog:install_read_tap(0xC000, 0xFFFF, "cart", function(offset, d, mask)
+  local LIST_AT
+  local function cart(offset, d, mask)
     if offset >= 0xFFF0 then    -- a frame starts: its list
       local waited = reads >= 4
       if prev and at <= #lists then
@@ -100,8 +118,9 @@ if frames_kernel then
       return 0xFF               -- the controllers' reports
     end
     reads = 0
-    return bytes:byte(offset - 0xC000 + 1) or 0
-  end)
+    return bytes:byte(offset - LIST_AT + 1) or 0
+  end
+  replay_tap, LIST_AT = install_cart("cart", cart)
 else
   -- the mailbox: silence (the PSG's own latch bytes), no list yet
   local mb = {}

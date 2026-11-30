@@ -18,6 +18,23 @@ controllers_loaded = true
 
 local ctrl2 = os.getenv("PC_CTRL2") == "1"
 local prog = manager.machine.devices[":maincpu"].spaces["program"]
+-- where the frame kernel takes its list: LD HL,LIST after the frame start's
+-- seq select (OR $F0, LD L,A, LD A,(HL)); $9000 now, $C000 in older kernels
+local function frames_list_at()
+  for a = 0x8000, 0x8400 do
+    if prog:read_u8(a) == 0xF6 and prog:read_u8(a + 1) == 0xF0 and prog:read_u8(a + 2) == 0x6F
+       and prog:read_u8(a + 3) == 0x7E and prog:read_u8(a + 4) == 0x21 then
+      return prog:read_u8(a + 5) | prog:read_u8(a + 6) << 8
+    end
+  end
+  return 0xC000
+end
+-- the cart's reads: the selects ($FF80+) and the list (4K at $9000, or $C000-$FF7F)
+local function install_cart(name, fn)
+  local at = frames_list_at()
+  if at == 0xC000 then return { prog:install_read_tap(0xC000, 0xFFFF, name, fn) }, at end
+  return { prog:install_read_tap(0xFF80, 0xFFFF, name, fn), prog:install_read_tap(at, at + 0x0FFF, name .. "_list", fn) }, at
+end
 local ports = manager.machine.ioport.ports
 
 local function field(port, name)
@@ -95,7 +112,8 @@ local function check(s)
 end
 
 local EMPTY = "\0\0"
-controllers_tap = prog:install_read_tap(0xC000, 0xFFFF, "cart", function(offset, d, mask)
+local LIST_AT
+local function cart(offset, d, mask)
   if offset >= 0xFF80 then
     local n = offset - 0xFF80
     local slot = n >> 4
@@ -123,5 +141,6 @@ controllers_tap = prog:install_read_tap(0xC000, 0xFFFF, "cart", function(offset,
     end
     return 0xFF
   end
-  return EMPTY:byte(offset - 0xC000 + 1) or 0
-end)
+  return EMPTY:byte(offset - LIST_AT + 1) or 0
+end
+controllers_tap, LIST_AT = install_cart("cart", cart)
