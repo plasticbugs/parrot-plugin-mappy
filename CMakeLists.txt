@@ -48,9 +48,17 @@ target_compile_definitions(mappy PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF
 #                                 OPENS needs it to read its file)
 # To add one later, add its word here and its code to src/main.c.
 cvcart_features(mappy PADS CARD)
+# The USB code at -Os: with the USB pad fix (TinyUSB's RP2 host driver polls
+# every interrupt endpoint in software, and the Xbox pads) the plugin no
+# longer fit below the launch block at -O3. Only core 0 runs it.
+file(GLOB_RECURSE usb_os ${PICO_TINYUSB_PATH}/src/*.c)
+foreach(f cvpad.c swpro.c hidpad.c xinput.c cvusb.c)
+    list(APPEND usb_os ${PARROTCART_SDK}/sdk/${f})
+endforeach()
+set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.5 BY "Parrot Cart"
+cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.6 BY "Parrot Cart"
               ICON src/icon.txt README README.md FILE MAPPY.CVP
               HOME /MAPPY USES usb-host)
