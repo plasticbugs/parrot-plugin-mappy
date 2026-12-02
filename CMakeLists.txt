@@ -1,8 +1,9 @@
 # Mappy (MAPPY.CVP): Namco's 1983 arcade game on the ColecoVision. The cart
 # runs the arcade board (two 6809s, two 58XX I/O chips and the 15XX sound
 # chip: src/mp.c, src/mpsnd.c, from MAME 0.288) from your own ROMs on the
-# card (/MAPPY), and src/mpcv.c sends the picture and the sound to the
-# console as the frame kernel's lists. RESET goes back to the menu.
+# card (NEEDS /ARCADE/mappy.zip), and src/mpcv.c sends the picture and the
+# sound to the console as the frame kernel's lists. RESET goes back to the
+# menu.
 #
 #   cmake -B build -G Ninja -DPICO_SDK_PATH=$HOME/pico-sdk
 #   ninja -C build                     -> build/MAPPY.CVP
@@ -59,6 +60,6 @@ set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.6 BY "Parrot Cart"
+cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.7 BY "Parrot Cart"
               ICON src/icon.txt README README.md FILE MAPPY.CVP
-              HOME /MAPPY USES usb-host)
+              NEEDS /ARCADE/mappy.zip USES usb-host)

@@ -41,6 +41,7 @@ typedef struct {
     const char *shots;                  // F12's folder
     const char *card;                   // a folder, or a disk image
     const char *open;                   // the file the menu "picked", a path on the card
+    const char *need[4];                // --need: the files the plugin needs, as the menu found them
     const char *id;                     // the plugin's ID, for the launch block
     const char *name;                   // the window's title
     bool no_launch;                     // started without the menu's launch block

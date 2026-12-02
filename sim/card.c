@@ -751,7 +751,7 @@ char *card_resolve_open(const char *open, const char **card) {
                 return out;
             }
         }
-        fprintf(stderr, "--open: %s is on this computer but not in the card's folder %s\n", open, *card);
+        fprintf(stderr, "%s is on this computer but not in the card's folder %s\n", open, *card);
         exit(2);
     }
     out[0] = '/';

@@ -82,6 +82,10 @@ static void usage(FILE *f) {
             "  --open PATH      start as if PATH had been picked in the menu: a file on the\n"
             "                   card (\"/NES/game.nes\"), or on this computer (its folder is\n"
             "                   then the card, unless --card says otherwise)\n"
+            "  --need PATH      a file the plugin needs (its NEEDS), as the menu found\n"
+            "                   it: on the card (\"/MAME/dkong.zip\") or on this computer,\n"
+            "                   as --open's; again for the next one. Without it,\n"
+            "                   cvsd_need() gives NULL, as from a menu before 1.11\n"
             "  --id ID          the plugin's ID in the launch block (default: its\n"
             "                   CMakeLists.txt's)\n"
             "  --no-launch      start with no launch block, as from picotool\n"
@@ -149,6 +153,12 @@ static void parse(int argc, char **argv) {
         else if (!strcmp(a, "--card")) opt.card = need(argc, argv, &i);
         else if (!strcmp(a, "--open")) opt.open = need(argc, argv, &i);
         else if (!strcmp(a, "--id")) opt.id = need(argc, argv, &i);
+        else if (!strcmp(a, "--need")) {
+            int k = 0;
+            while (k < 4 && opt.need[k]) k++;
+            if (k == 4) { fprintf(stderr, "--need: 4 at most\n"); exit(2); }
+            opt.need[k] = need(argc, argv, &i);
+        }
         else if (!strcmp(a, "--no-launch")) opt.no_launch = true;
         else if (!strcmp(a, "--name")) opt.name = need(argc, argv, &i);
         else if (!strcmp(a, "--scale")) opt.scale = (int)number(a, need(argc, argv, &i), 1, 16);
@@ -465,6 +475,7 @@ int main(int argc, char **argv) {
     }
     SDL_CreateDirectory(opt.out);
     if (opt.open) opt.open = card_resolve_open(opt.open, &opt.card);
+    for (int k = 0; k < 4 && opt.need[k]; k++) opt.need[k] = card_resolve_open(opt.need[k], &opt.card);
     if (opt.card && !card_open(opt.card)) return 2;
     if (opt.headless) headless_sdl();
     else {

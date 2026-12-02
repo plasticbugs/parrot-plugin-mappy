@@ -11,7 +11,9 @@
 //                  and each list's time is added up by gbkernel.asm's costs
 //                  (cvframes.h). Their VRAM becomes the PNGs.
 //   the card       a disk image (PC_CARD), through the SDK's own file system
-//   the launch     PC_OPEN=/PATH/ON/THE/CARD: a launch block, as the menu makes it
+//   the launch     PC_OPEN=/PATH/ON/THE/CARD: a launch block, as the menu makes it;
+//                  PC_NEED0=/PATH ... PC_NEED3: the files the plugin needs
+//                  (cvplugin's NEEDS) as the menu found them, for cvsd_need()
 //   the inputs     PC_SCRIPT, below
 //
 // It ends at PC_END milliseconds, as if RESET had been pressed: the screen
@@ -683,6 +685,22 @@ int cvsd_open_launched(fs_t *fs, const cvl_t *b, bool writable, fs_file_t *f) { 
     return fs_open(fs, f);
 }
 
+// the files the plugin needs, as the menu found them (firmware 1.11: the
+// needs block); none given: as from an older menu, NULL
+static const char *need_given[CVN_NEEDS];
+static char need_path[CVN_NEEDS][256];
+static fs_file_t need_file[CVN_NEEDS];
+static int need_n;
+const char *cvsd_need(int k, fs_file_t *f) {   // as sdk/cvsd.c
+    if (!launched || k < 0 || k >= need_n) return NULL;
+    if (f) *f = need_file[k];
+    return need_path[k];
+}
+void cvsd_need_bad(int k) {
+    if (!launched || k < 0 || k >= need_n) return;
+    logline("cvsd_need_bad(%d): %s was the wrong file (the menu asks for another next time)", k, need_path[k]);
+}
+
 // the menu's part: find the file, fill in the block
 static void launch(const char *id, const char *path) {
     memset(&block, 0, sizeof block);
@@ -701,6 +719,18 @@ static void launch(const char *id, const char *path) {
     }
     cvl_seal(&block);
     launched = true;
+    need_n = 0;
+    for (int k = 0; k < CVN_NEEDS && need_given[k] && *need_given[k]; k++) {
+        static fs_t fs;
+        fs_file_t e;
+        if (card_fd < 0 || fs_mount(&fs, cvsd_read) || fs_find(&fs, need_given[k], &e) || e.is_dir) {
+            fprintf(stderr, "PC_NEED%d: %s isn't a file on the card image\n", k, need_given[k]);
+            exit(2);
+        }
+        snprintf(need_path[k], sizeof need_path[k], "%s", need_given[k]);
+        need_file[k] = e;
+        need_n++;
+    }
 }
 
 // ---- USB pads (cvpad.h), keyboard and mouse, MIDI out (the examples' own) ----------
@@ -1011,6 +1041,11 @@ int main(void) {
     if (!log_file || !listf) { perror(out_dir); return 2; }
     if (getenv("PC_SCRIPT")) script_at = script = strdup(getenv("PC_SCRIPT"));
     if (getenv("PC_CARD") && (card_fd = open(getenv("PC_CARD"), O_RDWR)) < 0) { perror(getenv("PC_CARD")); return 2; }
+    for (int k = 0; k < CVN_NEEDS; k++) {
+        char v[16];
+        snprintf(v, sizeof v, "PC_NEED%d", k);
+        need_given[k] = getenv(v);
+    }
     if (!getenv("PC_NO_LAUNCH")) launch(getenv("PC_ID") ? getenv("PC_ID") : "test.plugin", getenv("PC_OPEN"));
     plugin_main();
     fail("the plugin's main() returned");

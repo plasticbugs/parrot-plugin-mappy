@@ -19,8 +19,11 @@
 // the console wants it makes the console run the last one again (its sound
 // once more) and puts the game a list behind. The note counts those.
 //
-// The ROMs (MAME's "mappy" set) are read from the card's /MAPPY folder,
-// loose or zipped, or from /MAPPY.ZIP, each known by its size and CRC-32.
+// The ROMs (MAME's "mappy" set: NEEDS /ARCADE/mappy.zip) are read from
+// the file the menu found (firmware 1.11), then the rest of its folder;
+// under an older menu from /ARCADE/mappy.zip and its folder, then the
+// card's /MAPPY folder, loose or zipped, or /MAPPY.ZIP; each known by its
+// size and CRC-32.
 //
 // Controls (the kit's arcade keys): the stick, or a USB pad's d-pad or left
 // stick, runs left and right; either fire button or any face button opens
@@ -227,7 +230,7 @@ int main(void) {
     cvusb_start();                          // after the kernel's start: a host, for what is plugged into the hub
     mpcv_init(&enc);
     scratch = mpcv_scratch(&scratch_n);
-    message("LOOKING FOR THE ROMS", "IN " MPCARD_HOME " ON THE CARD", NULL, NULL);
+    message("LOOKING FOR THE ROMS", "ON THE CARD", NULL, NULL);
     serve_for(OPEN_US);
 
     if (!cvsd_card_in() || !cvsd_init()) fail(cvsd_card_in() ? "THE CARD DIDN'T ANSWER" : "NO CARD IN THE SLOT", NULL, NULL, GAME ": no card");
@@ -240,7 +243,18 @@ int main(void) {
     if (fs_mount(fs, cvsd_read) != FS_OK) fail("NO FAT OR EXFAT ON THE CARD", NULL, NULL, GAME ": card didn't mount");
     cvd_stage(2);
     watchdog_enable(WATCHDOG_MS, true);
-    uint32_t found = mpcard_load_roms(fs, scratch + fs_room, (uint32_t)(scratch_n - fs_room - MP_GFX_BYTES), card_tick);
+    // The set where the menu found it (NEEDS), then the rest of its
+    // folder. From an older menu: CVPLUGIN_NEED0 and its folder, then
+    // where it was before.
+    uint8_t *buf = scratch + fs_room;
+    const uint32_t max = (uint32_t)(scratch_n - fs_room - MP_GFX_BYTES);
+    fs_file_t f;
+    const char *path = cvsd_need(0, &f);
+    const bool menu = path != NULL;
+    if (!menu && fs_find(fs, CVPLUGIN_NEED0, &f) == FS_OK && !f.is_dir) path = CVPLUGIN_NEED0;
+    uint32_t found = 0;
+    if (path) found = mpcard_load_here(fs, path, &f, found, buf, max, card_tick);
+    if (!menu) found = mpcard_load_roms(fs, found, buf, max, card_tick);
     cvd_stage(3);
     if (found != MPROMS_ALL) {
         int missing = 0;
@@ -253,7 +267,11 @@ int main(void) {
         for (char *c = l2; *c; c++)
             if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
         snprintf(note, sizeof note, GAME ": %d ROM%s missing", missing, missing == 1 ? "" : "s");   // (32 characters at most)
-        fail("PUT MAME'S MAPPY ROMS, OR", "MAPPY.ZIP, IN " MPCARD_HOME, l2, note);
+        if (menu) {                         // the set the menu gave: it asks for another next time
+            cvsd_need_bad(0);
+            fail("THAT ISN'T MAPPY'S SET", "PICK IT AGAIN NEXT TIME", l2, note);
+        }
+        fail("PUT MAME'S MAPPY.ZIP", "IN /ARCADE ON THE CARD", l2, note);
     }
     mproms_roms(&roms);
     mpsnd_init(roms.wave);

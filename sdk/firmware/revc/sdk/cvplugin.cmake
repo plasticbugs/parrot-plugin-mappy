@@ -43,6 +43,7 @@
 #                                canvas) and the KEYBOARD and CARD features
 #   cvcart_plugin(nesinfo ID parrotcart.nesinfo NAME "NES Info" VERSION 1.0.0
 #                 [BY "Parrot Cart"] [HOME /NES] [OPENS .nes ...] [USES usb-host standalone ...]
+#                 [NEEDS /ARCADE/dkong.zip ...]
 #                 [ICON icon.txt] [FILE_ICON icon.txt] [FILE NESINFO.CVP] [HEAP]
 #                 [README README.md])
 #
@@ -51,6 +52,15 @@
 # start with none, an empty page or a demo of its own. The menu lists it
 # with the plugins that open no files, which always start on their own.
 # Without it, a plugin with OPENS starts only with one of its files.
+#
+# NEEDS: files the plugin needs to start (an arcade game's ROMs, a BIOS), up
+# to 4, each by the path it has by default: /ARCADE/dkong.zip. From firmware
+# 1.11 the menu finds each before it starts the plugin (where the person
+# picked it last time, the default path, the places plugins used before)
+# and asks for one it can't find: the person picks it from the card's list,
+# and the menu keeps that in /PLUGINS/NEEDS.TXT. The plugin gets each one's
+# path from cvsd_need(k, &file) (cvsd.h), NULL from an older menu; the
+# default paths are CVPLUGIN_NEED0... for it to look at then.
 #
 # README: the plugin's README, which its details page on the cart shows a
 # page at a time. Write ordinary Markdown: cvreadme.py turns it into the
@@ -345,7 +355,7 @@ function(cvsd_use TARGET)
 endfunction()
 
 function(cvcart_plugin TARGET)
-    cmake_parse_arguments(P "HEAP;XIP" "ID;NAME;VERSION;BY;HOME;ICON;FILE_ICON;FILE;README" "OPENS;USES" ${ARGN})
+    cmake_parse_arguments(P "HEAP;XIP" "ID;NAME;VERSION;BY;HOME;ICON;FILE_ICON;FILE;README" "OPENS;USES;NEEDS" ${ARGN})
     if (NOT P_ID OR NOT P_NAME OR NOT P_VERSION)
         message(FATAL_ERROR "cvcart_plugin(${TARGET}): ID, NAME and VERSION are needed")
     endif()
@@ -390,6 +400,14 @@ function(cvcart_plugin TARGET)
     endif()
     if (P_OPENS)
         list(APPEND args --opens ${P_OPENS})
+    endif()
+    if (P_NEEDS)
+        list(APPEND args --needs ${P_NEEDS})
+        set(k 0)
+        foreach(n ${P_NEEDS})              # the defaults, for the plugin's own look (an older menu)
+            target_compile_definitions(${TARGET} PRIVATE "CVPLUGIN_NEED${k}=\"${n}\"")
+            math(EXPR k "${k} + 1")
+        endforeach()
     endif()
     # what cvcart_features() said, and what's given here
     get_target_property(f_uses ${TARGET} CVCART_USES)

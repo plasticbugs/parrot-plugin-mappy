@@ -33,3 +33,10 @@ also, from elsewhere:
       on EPX in software (upstream TinyUSB befe85e0's RP2 host driver), a
       pad replugged between two hub port reads found again. Put here by a
       three-way merge of the kit's f6be71f..031b13b sdk/ changes
+  firmware/revc/sdk/cvlaunch.h, cvsd.c/.h, cvplugin.cmake and
+  sdplayer/mkcvp.py
+      NEEDS (firmware 1.11): the files a plugin needs to start, by their
+      default paths in the header at 288 (mkcvp.py --needs), the needs
+      block after the launch block (cvn_t at CVL_ADDR + 0x280) and
+      cvsd_need()/cvsd_need_bad(). From the cart's needs branch, not yet
+      on main

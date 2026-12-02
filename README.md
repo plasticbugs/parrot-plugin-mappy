@@ -5,7 +5,7 @@ This plugin lets Parrot Cart play Namco's 1983 Mappy arcade game on the ColecoVi
 ## What goes on the card
 
 1. Copy `MAPPY.CVP` into the `/PLUGINS` folder.
-2. Make a folder named `/MAPPY` and put MAME's `mappy.zip` in it as it is, or the 11 files from it loose. You can also put the zip in the card's top folder as `/MAPPY.ZIP`.
+2. Put MAME's `mappy.zip` anywhere on the card as it is, or the 11 files from it loose. The cart looks for `/ARCADE/mappy.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. Cart firmware older than 1.11 looks only in `/ARCADE` and `/MAPPY`, and at `/MAPPY.ZIP`.
 3. Start Mappy from the menu.
 
 The plugin knows each ROM by its size and contents, so the file names don't matter. If a ROM is missing, the screen names it. Only MAME's `mappy` set works. The Japanese set has two different ROMs.

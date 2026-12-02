@@ -103,6 +103,7 @@ void model_init(void) {
         sd_info.mb = card_mb();
         snprintf(sd_info.name, sizeof sd_info.name, "SIM");
     }
+    for (int k = 0; k < CVN_NEEDS && k < 4; k++) need_given[k] = opt.need[k];
     if (!opt.no_launch) launch(opt.id ? opt.id : "sim.plugin", opt.open);
 }
 

@@ -51,7 +51,7 @@ fi
 # one list into the next, instead of failing lists longer than a frame.
 run() {
     run_one "$@"
-    unset PC_SCRIPT PC_END PC_CARD PC_OPEN PC_ID PC_NO_PSRAM PC_NO_LAUNCH PC_BACK_TO_BACK
+    unset PC_SCRIPT PC_END PC_CARD PC_OPEN PC_ID PC_NO_PSRAM PC_NO_LAUNCH PC_BACK_TO_BACK PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3
 }
 run_one() {
     name=$1; dir=$2; shift 2
@@ -61,12 +61,12 @@ run_one() {
     [ -d "$dir" ] || { echo "  (not here: $dir)"; return 0; }
     if ! "$kit/test/host/build.sh" "$dir" "$o/run" 2>"$o/build.log"; then
         echo "  the Mac build FAILED:"; sed 's/^/    /' "$o/build.log" | head -20; status=1
-        unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK; return 0
+        unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3; return 0
     fi
     if grep -v '^ld: warning' "$o/build.log" | grep -q 'warning:'; then echo "  FAIL: warnings:"; grep 'warning:' "$o/build.log" | sed 's/^/    /' | head; status=1; fi
     PC_OUT=$o "$o/run" || status=1
     # (sh keeps a function's VAR=value prefixes set after it: not into the next run)
-    unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK
+    unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3
     for want in "$@"; do
         grep -Eq -- "$want" "$o/log.txt" || { echo "  FAIL: nothing in $o/log.txt matches: $want"; status=1; }
     done
@@ -184,6 +184,27 @@ mp_card() {                             # mp_card NAME [ZIP]: $out/card-NAME.cdr
     "$kit/tools/mkcard.sh" "$tree" "$out/card-$1.cdr" exfat mbr >/dev/null
     rm -rf "$tree"
 }
+# The set the menu found (firmware 1.11, PC_NEED0) when it isn't Mappy's:
+# the screen says how many files are missing, and the menu is told it was
+# the wrong one (cvsd_need_bad), so it asks for another next time
+if wanted mappy-wrong; then
+    rm -rf "$out/tree-wrong"; mkdir -p "$out/tree-wrong/MAME"
+    python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("readme.txt", "not a ROM")' "$out/tree-wrong/MAME/mappy.zip"
+    "$kit/tools/mkcard.sh" "$out/tree-wrong" "$out/card-wrong.cdr" fat32 >/dev/null
+    PC_CARD=$out/card-wrong.cdr PC_NEED0=/MAME/mappy.zip PC_END=1500 \
+        run mappy-wrong "$kit/src" 'note "Mappy: 11 ROMs missing"' 'cvsd_need_bad\(0\): /MAME/mappy.zip'
+fi
+# With MAPPY_ZIP=mappy.zip (the user's own set): the set where the menu
+# found it, in a folder of the user's own
+if wanted mappy-need; then
+  if [ -z "${MAPPY_ZIP:-}" ]; then echo "mappy-need: no MAPPY_ZIP, left out"; else
+    rm -rf "$out/tree-need"; mkdir -p "$out/tree-need/MAME/roms"
+    cp "$MAPPY_ZIP" "$out/tree-need/MAME/roms/mappy.zip"
+    "$kit/tools/mkcard.sh" "$out/tree-need" "$out/card-need.cdr" fat32 >/dev/null
+    PC_CARD=$out/card-need.cdr PC_NEED0=/MAME/roms/mappy.zip PC_END=3000 \
+        run mappy-need "$kit/src" 'note "MP [0-9]+/s' 'back to the menu, its bottom line "MP'
+  fi
+fi
 if wanted mappy-noroms; then
     mp_card noroms
     PC_END=1500 PC_CARD=$out/card-noroms.cdr \
