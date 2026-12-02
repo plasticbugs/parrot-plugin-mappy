@@ -65,6 +65,13 @@ typedef struct {
 _Static_assert(sizeof(cvl_t) <= CVL_SIZE, "the block fits its 1K");
 _Static_assert(offsetof(cvl_t, crc) % 4 == 0, "the CRC is a word");
 
+// CVL_CRC: the CRC the functions below use. cvl_crc unless a file defines
+// its own before it includes this: sdk/cvneed.c's is one function built
+// for size, as cvl_crc inlined and unrolled at -O3 costs over 500 bytes of
+// a plugin's RAM in each function that checks or seals a block.
+#ifndef CVL_CRC
+#define CVL_CRC cvl_crc
+#endif
 static inline uint32_t cvl_crc(const void *p, size_t n) {   // CRC-32 (IEEE), bit by bit: 1K once a launch
     const uint8_t *b = (const uint8_t *)p;
     uint32_t c = 0xFFFFFFFFu;
@@ -77,12 +84,12 @@ static inline uint32_t cvl_crc(const void *p, size_t n) {   // CRC-32 (IEEE), bi
 
 static inline void cvl_seal(cvl_t *b) {    // the size, then the CRC
     b->size = sizeof *b;
-    b->crc = cvl_crc(b, offsetof(cvl_t, crc));
+    b->crc = CVL_CRC(b, offsetof(cvl_t, crc));
 }
 
 static inline bool cvl_ok(const cvl_t *b) {
     return (b->magic == CVL_LAUNCH || b->magic == CVL_RETURN) && b->size == sizeof *b &&
-           b->crc == cvl_crc(b, offsetof(cvl_t, crc)) && !b->plugin[32] && !b->path[255] && !b->back_dir[255] &&
+           b->crc == CVL_CRC(b, offsetof(cvl_t, crc)) && !b->plugin[32] && !b->path[255] && !b->back_dir[255] &&
            !b->note[32];
 }
 
@@ -110,30 +117,27 @@ _Static_assert(offsetof(cvn_t, crc) % 4 == 0, "the CRC is a word");
 
 static inline void cvn_seal(cvn_t *n) {
     n->size = sizeof *n;
-    n->crc = cvl_crc(n, offsetof(cvn_t, crc));
+    n->crc = CVL_CRC(n, offsetof(cvn_t, crc));
 }
 
 // need k's path in n ("" if there's none), and the end of its paths' bytes
 static inline const char *cvn_path(const cvn_t *n, int k) {
     const char *s = n->paths;
     if (k < 0 || k >= n->n) return "";
-    while (k--) s += strlen(s) + 1;
+    while (k--)
+        while (*s++) ;
     return s;
 }
 
 // the needs block that goes with the launch block b (both checked), or NULL
 static inline cvn_t *cvn_of(const cvl_t *b, cvn_t *n) {
     if (!cvl_ok(b) || n->magic != CVN_MAGIC || n->size != sizeof *n || n->seq != b->seq || n->n > CVN_NEEDS ||
-        n->crc != cvl_crc(n, offsetof(cvn_t, crc)))
+        n->crc != CVL_CRC(n, offsetof(cvn_t, crc)))
         return NULL;
-    size_t at = 0;                         // its n paths, each ending inside the bytes
-    for (int k = 0; k < n->n; k++) {
-        const char *z = (const char *)memchr(n->paths + at, 0, CVN_PATHS - at);
-        if (!z) return NULL;
-        at = (size_t)(z - n->paths) + 1;
-        if (at >= CVN_PATHS && k + 1 < n->n) return NULL;
-    }
-    return n;
+    int left = n->n;                       // its n paths, each ending inside the bytes
+    for (size_t at = 0; left && at < CVN_PATHS; at++)
+        if (!n->paths[at]) left--;
+    return left ? NULL : n;
 }
 
 // a plugin, going back: the block it was launched with, now a return, with a
