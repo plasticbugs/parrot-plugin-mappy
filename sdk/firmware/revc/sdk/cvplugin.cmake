@@ -51,7 +51,9 @@
 # adds these), and standalone: the plugin opens files (OPENS) but can also
 # start with none, an empty page or a demo of its own. The menu lists it
 # with the plugins that open no files, which always start on their own.
-# Without it, a plugin with OPENS starts only with one of its files.
+# Without it, a plugin with OPENS starts only with one of its files. And
+# dips: an arcade plugin with a settings page (lib/dips), whose settings
+# file the menu makes beside the first NEEDS file (firmware 1.14 and later).
 #
 # NEEDS: files the plugin needs to start (an arcade game's ROMs, a BIOS), up
 # to 4, each by the path it has by default: /ARCADE/dkong.zip. From firmware

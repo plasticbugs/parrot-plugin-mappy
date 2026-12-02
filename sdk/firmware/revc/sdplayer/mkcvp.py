@@ -3,7 +3,7 @@
 
     mkcvp.py IN.uf2 OUT.cvp --id developer.name --name NAME --version 1.0.0
              [--by DEVELOPER] [--home /FOLDER] [--opens .ext ...] [--needs /PATH ...]
-             [--uses usb-host,usb-device,psram,standalone] [--icon FILE] [--file-icon FILE]
+             [--uses usb-host,usb-device,psram,standalone,dips] [--icon FILE] [--file-icon FILE]
              [--xip] [--readme README.md]
 
 IN is an RP2350 no_flash binary packaged with a relative load map: the .uf2
@@ -37,6 +37,13 @@ it with the plugins that open no files, which always run on their own, and
 A starts it. Without it, a plugin that opens files is started only with
 one.
 
+--uses dips: the plugin keeps an arcade board's settings (lib/dips) in
+<name>.dip beside its first --needs file, <name> being that file's default
+name without its extension (/ARCADE/digdug.zip: digdug.dip). From firmware
+1.14 the menu makes that file, 16 zero bytes, in the folder where it found
+the file, before it starts the plugin, so a plugin short of RAM needn't
+carry the code that makes files. It needs --needs.
+
 --needs: files the plugin needs to start (an arcade game's ROMs, a BIOS),
 each by the path it has by default: /ARCADE/dkong.zip. Up to 4, of 47
 characters at most; they go in the header at 288, 48 bytes each
@@ -64,7 +71,7 @@ for _d in (HERE, os.path.join(HERE, "..", "sdk")):     # cvreadme.py: beside thi
 HDR = 512
 API = 1                                    # plugins.h's CVP_API
 NEEDS_AT, NEEDS, NEED_LEN = 288, 4, 48     # plugins.h's CVP_NEEDS_AT...
-FLAGS = {"usb-host": 1, "usb-device": 2, "psram": 4, "standalone": 8}
+FLAGS = {"usb-host": 1, "usb-device": 2, "psram": 4, "standalone": 8, "dips": 16}   # plugins.h's CVP_F_*
 UF2_MAGIC = (0x0A324655, 0x9E5D5157, 0x0AB16F30)
 FAMILY_ABSOLUTE = 0xE48BFF57               # RP2350-E10's workaround block: not part of the image
 
@@ -224,6 +231,8 @@ def main():
         if u not in FLAGS:
             sys.exit(f"--uses {u!r}: one of {', '.join(FLAGS)}")
         flags |= FLAGS[u]
+    if flags & FLAGS["dips"] and not a.needs:
+        sys.exit("--uses dips: the settings file goes beside the first --needs file, so it needs one")
 
     base, img = uf2_image(a.uf2)
     why = check_movable(a.uf2, base, img, a.xip)

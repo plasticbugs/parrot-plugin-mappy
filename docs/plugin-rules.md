@@ -117,7 +117,11 @@ page, and the plugins site shows it too, so people know what to plug in.
 Use `usb-host` for pads, keyboards and mice, which need a powered hub.
 Use `usb-device` when the cart plugs into a computer, and `psram` when
 your plugin uses the PSRAM. `standalone` isn't something it uses: it says
-the plugin can start without a file (above).
+the plugin can start without a file (above). Nor is `dips`: it says the
+plugin is an arcade game with a settings page (`lib/dips`), whose file
+the menu makes beside the first `NEEDS` file before the plugin starts
+(firmware 1.14 and later): `<name>.dip`, 16 bytes, after the file's
+default name (`digdug.dip` for `/ARCADE/digdug.zip`).
 
 ## What your plugin can use while it runs
 

@@ -16,6 +16,7 @@ to the plugin's sources, or include it where its README says.
 | `sp0250/` | the GI SP0250 speech chip | BSD 3-Clause (MAME) |
 | `m6809/` | the 6809 | BSD 3-Clause (MAME) |
 | `m6800/` | the 6800, 6802 and 6808 | BSD 3-Clause (MAME) |
+| `dips/` | an arcade board's DIP switches on a settings page (keypad 3), by MAME's names, kept on the card as `<set>.dip` (`USES dips`); `tools/mkdips.py` makes the table from MAME; `dips_frame()` runs the page in the plugin's loop | MIT |
 
 The MAME cores came from the cart's arcade plugins (Time Pilot, Star
 Trek, Donkey Kong Jr., Robotron). Each was checked by building its
@@ -24,6 +25,10 @@ instruction, and each README says how. They are templates: the board's
 `.c` file sets the CPU's connections (memory, ports, waits) as macros
 and includes the core, so they run inline. Build that file with `-O3
 -fno-data-sections` (`references/porting.md`, "Memory and the build").
+
+`dips/` came from the Dig Dug plugin's settings page. Its README says
+what a plugin adds around it (stopping the board, the picture back, a
+restart) and how Dig Dug's was checked against MAME.
 
 A plugin that uses one keeps its license with it: the folder's `LICENSE`
 and a credit in the plugin's README.
