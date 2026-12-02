@@ -27,7 +27,11 @@ python3 .claude/skills/parrot-cart-plugin/scripts/check-release.py         # bef
 
 - `CMakeLists.txt`: the `cvcart_plugin()` line holds the ID, name,
   version, icon and README, and `cvcart_features()` the USB features.
-- `src/`: the plugin.
+- `src/`: the plugin. Keypad 3 (a pad's Home) opens the settings page:
+  `lib/dips` (its README), the table `src/mappy_dips.h` from
+  `tools/mkdips.py`, built by `src/mpdips.c` with `DIPS_NO_CREATE` (the
+  menu of firmware 1.14 makes `mappy.dip`). A change restarts the board
+  with `mp_reset()`. `test/dips.sh` tests it (needs `MP_ROMS`).
 - `sdk/`: a copy of the cart's SDK. Don't edit it, because
   `tools/update-sdk.sh` replaces it. Its `firmware/revc/sdk/README.md` and
   headers are the API reference.

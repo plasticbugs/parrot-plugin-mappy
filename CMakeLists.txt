@@ -22,7 +22,8 @@ set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
 set(EMU src/mp.c src/mpsnd.c src/mprun.c)
-set(CARD src/mpcard.c src/mproms.c ${PARROTCART_SDK}/sdk/swzip.c)
+# src/mpdips.c: lib/dips (the settings page, mappy.dip)
+set(CARD src/mpcard.c src/mproms.c src/mpdips.c ${PARROTCART_SDK}/sdk/swzip.c)
 add_executable(mappy src/main.c src/mpcv.c ${EMU} ${CARD} ${PARROTCART_SDK}/midihello/vdp.c)
 # The lists run back to back: their length is the sound's sample clock
 # (porting.md, "Lists back to back")
@@ -60,6 +61,6 @@ set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.7 BY "Parrot Cart"
+cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.8 BY "Parrot Cart"
               ICON src/icon.txt README README.md FILE MAPPY.CVP
-              NEEDS /ARCADE/mappy.zip USES usb-host)
+              NEEDS /ARCADE/mappy.zip USES usb-host dips)

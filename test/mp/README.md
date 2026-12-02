@@ -43,6 +43,8 @@ At 150 MHz a list takes the cart 5.2 ms of its 16.8 ms on average and 13.9 ms at
 
 - `test/run.sh` and `sim/test.sh` run the plugin on the kit's model of the console and in the simulator. With `MP_ROMS=path/to/mappy.zip` they play a game from a card with the zip in `/MAPPY`. Without it they check only the missing-ROM message. The same model was also given the files loose in `/MAPPY`, the zip as `/MAPPY.ZIP`, and a set with one file missing, which the screen names.
 - `compare.sh attract` and `compare.sh game` check the board against MAME frame by frame. `mp_host.c` is the board on the computer, `mpdump.lua` records MAME's frames, and `cmpdump.py` compares them. In a game, `bot.h` plays and MAME plays back what it pressed.
+- `compare.sh game` with `MP_DSW="fd bf"` checks the board with the DIP switches changed (rank C, 5 lives): the model gets them with `-dsw`, MAME through a cfg file, as if set in its menu.
+- `restart.c` checks `mp_reset()`, the settings page's restart: the board started again with new switches after a game under way, with the graphics' ROMs gone as on the cart, is the same frame for frame as one switched on with them. `test/dips.sh` runs it, with `lib/dips`'s own test and the plugin on the kit's model of the console and the card.
 - `cart_host.c` runs the cart's side on the computer: the board a list at a time, the pictures and the lists. It makes the previews, MAME's picture beside the console's.
 - `hudcheck.c` checks which columns a 7-digit score can lose.
 - `textcheck.c` checks every text tile's letter as the mansion shows it, and prints the points and the other one- and two-colour sprites as the console shows them.

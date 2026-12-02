@@ -1,7 +1,7 @@
 // mp_host.c -- the Mappy board model on the Mac, for the tests against MAME.
 //
 //   mp_host ROMDIR [-frames N] [-script FILE] [-dump FILE] [-pix FILE -pixevery N]
-//           [-wav FILE] [-bot FROM -record FILE]
+//           [-wav FILE] [-bot FROM -record FILE] [-dsw DSW1 DSW2]
 //           [-trace FILE] [-strace FILE] [-tracefrom F] [-traceto T]   (built with -DMP_TRACE)
 //
 // ROMDIR holds the set's files, unzipped (test/mp/setup.sh makes one under
@@ -10,7 +10,9 @@
 // ticks a sample); -bot plays from frame FROM on (test/mp/bot.h), and
 // -record writes the script of what was pressed, for MAME to play the same;
 // -trace and -strace the main and the sub CPU's instructions from VBLANK F
-// to VBLANK T, as mpdump.lua has MAME's debugger write them.
+// to VBLANK T, as mpdump.lua has MAME's debugger write them. -dsw sets the
+// DIP switches DSW1 and DSW2 (hex, as MAME's ports read them; its defaults
+// ff ff) before the board starts.
 //
 // Script lines: "frame port hex", 1 for pressed, held from that frame on:
 // coins (0x01 coin 1), p1 (0x02 right, 0x08 left), buttons (0x01 the
@@ -90,6 +92,10 @@ int main(int argc, char **argv) {
 		else if (!strcmp(argv[i], "-traceto")) trace_to = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-bot")) botfrom = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-record")) record = fopen(argv[++i], "w");
+		else if (!strcmp(argv[i], "-dsw") && i + 2 < argc) {
+			mp_in.dsw1 = (uint8_t)strtoul(argv[++i], NULL, 16);
+			mp_in.dsw2 = (uint8_t)strtoul(argv[++i], NULL, 16);
+		}
 		else { fprintf(stderr, "mp_host: what is %s?\n", argv[i]); return 2; }
 	}
 	load(dir, "mpx_3.1d", maincpu, 0x2000);

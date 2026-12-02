@@ -45,6 +45,10 @@ typedef struct {
 extern mp_inputs_t mp_in;
 
 void mp_init(const mp_roms_t *roms);   // power on and the machine's reset
+// The board at power on again (the settings page's change), without
+// decoding the graphics again: the board's RAM, CPUs, chips and time all as
+// mp_init leaves them. mpsnd_init() first, as before mp_init.
+void mp_reset(void);
 
 // Run while mp_time() is before `until` (the main CPU's cycles from power
 // on), stopping at the first of MAME's timeslice ends at or past it.

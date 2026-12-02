@@ -10,7 +10,9 @@
 #            recorded as a script and MAME plays the same script
 #
 # MAME runs headless. Everything goes under $TMPDIR (MP_WORK). MP_ROMS is
-# the mappy.zip to use.
+# the mappy.zip to use. MP_DSW="fd bf" sets the DIP switches (DSW1 DSW2 in
+# hex, as MAME's ports read them; its defaults ff ff): the model gets them
+# with -dsw, MAME through a cfg file (mamerun.sh).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 src=$(cd "$here/../../src" && pwd)
@@ -28,11 +30,13 @@ rm -rf "${out:?}"; mkdir -p "$out"
 cc -O2 -Wall -I"$src" -I"$lib" -I"$here" -o "$out/mp_host" "$here/mp_host.c" "$src/mp.c" "$src/mpsnd.c" -lm
 if [ "$name" = game ]; then
     printf '1000 coins 01\n1006 coins 00\n1060 buttons 04\n1066 buttons 00\n' > "$out/start.txt"
-    "$out/mp_host" "$set_dir" -frames "$frames" -script "$out/start.txt" -bot 1120 -record "$out/script.txt" 2>/dev/null
+    # shellcheck disable=SC2086
+    "$out/mp_host" "$set_dir" -frames "$frames" -script "$out/start.txt" -bot 1120 -record "$out/script.txt" ${MP_DSW:+-dsw $MP_DSW} 2>/dev/null
 else
     : > "$out/script.txt"
 fi
+# shellcheck disable=SC2086
 "$out/mp_host" "$set_dir" -frames "$frames" -script "$out/script.txt" -dump "$out/model.dump" \
-    -pix "$out/model.pix" -pixevery 60
+    -pix "$out/model.pix" -pixevery 60 ${MP_DSW:+-dsw $MP_DSW}
 "$here/mamerun.sh" "$out" "$out/script.txt" "$frames" 60
 python3 -I "$here/cmpdump.py" "$out/mame.dump" "$out/model.dump" "$out/mame.pix" "$out/model.pix"

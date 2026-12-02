@@ -18,6 +18,7 @@ On the ColecoVision controller:
 - Either fire button opens and shuts doors.
 - Keypad * or # adds a coin.
 - Keypad 1 starts a one-player game, and keypad 2 a two-player game.
+- Keypad 3 opens the settings page.
 - RESET on the console goes back to the menu, and so does holding both fire buttons and \* for 2 seconds (Select and Start on a USB pad).
 
 On a USB pad, through a powered hub:
@@ -25,6 +26,9 @@ On a USB pad, through a powered hub:
 - The D-pad or the left stick runs.
 - Any face button works the doors.
 - Minus adds a coin, and plus starts a one-player game.
+- Home opens the settings page.
+
+The settings page has the arcade's DIP switches: the difficulty, the demo sounds, the bonus life, the lives and the coins. A change starts the game again and is kept in `mappy.dip` next to the set, with cart firmware 1.14 or later.
 
 ## Picture and sound
 
@@ -69,7 +73,9 @@ This makes `build/MAPPY.CVP`. On Ubuntu, `tools/ci/setup.sh` installs the
 same tools GitHub uses to build each release.
 
 `test/mp/README.md` explains how the picture and sound are made, and the
-tests against MAME. The rest of this repository is the Parrot Cart starter
+tests against MAME. `MP_ROMS=path/to/mappy.zip test/dips.sh` tests the
+settings page on a Mac (with MAME's real kernel too when `MAME_ROMPATH`
+has the ColecoVision BIOS). The rest of this repository is the Parrot Cart starter
 kit, and `docs/` is its manual.
 
 ## License

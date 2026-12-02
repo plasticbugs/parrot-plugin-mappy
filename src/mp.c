@@ -614,6 +614,12 @@ void mp_init(const mp_roms_t *roms) {
 	idle_ok = wait_loop(rom_main, 0xa021 - 0xa000, 0x1382) && wait_loop(rom_sub, 0xe052 - 0xe000, 0x010a);
 	decode(roms);
 	palette(roms->proms);
+	mp_reset();
+}
+
+// everything mp_init does but the graphics (their ROMs are gone by then):
+// the board at power on, with mp_in's switches
+void mp_reset(void) {
 	memset(mp_mem, 0, sizeof mp_mem);
 	memset(mp_snd, 0, sizeof mp_snd);
 	memset(mp_io, 0, sizeof mp_io);

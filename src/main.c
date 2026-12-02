@@ -29,6 +29,10 @@
 // stick, runs left and right; either fire button or any face button opens
 // a door; keypad * or #, or -, is a coin; keypad 1 or + starts one player,
 // keypad 2 two.
+//
+// Keypad 3 (or a USB pad's Home) opens the settings page: the board's DIP
+// switches by MAME's names (lib/dips, mappy_dips.h), kept in mappy.dip
+// next to the set. A change starts the board again, as at power on.
 #include <stdio.h>
 #include <string.h>
 
@@ -48,6 +52,8 @@ static inline void watchdog_update(void) {}
 #include "gbkernel.h"
 #include "handoff.h"
 #include "vdp.h"
+#include "dips/dipscard.h"
+#include "mappy_dips.h"
 #include "mp.h"
 #include "mpcard.h"
 #include "mpcv.h"
@@ -71,6 +77,11 @@ static uint8_t *scratch;                    // mpcv's room before the game: a me
 static size_t scratch_n;
 
 #define CANVAS      (*(canvas_t *)(void *)scratch)
+#define FS_ROOM     ((sizeof(fs_t) + 7) & ~(size_t)7)  // the card's state at the scratch's start, its reads after it
+
+static dips_t dips;                         // the settings page and the board's switches
+static char dips_dir[FS_LNAME];
+static const char *dips_at;                 // the set's folder: mappy.dip goes there
 
 // ---- the console ---------------------------------------------------------------------
 static void tasks(void) {
@@ -148,18 +159,11 @@ static void card_tick(void) {
 // 0x04 1P start, 0x08 2P start. A coin is a pulse of 6 lists from the
 // press, and the key has to be up for 3 lists before the next one counts.
 // Mappy's stick has two ways: left and right together are neither.
-static void controls(void) {
-    uint8_t joy, fire, lines;
-    cvf_input(&joy, &fire, &lines);                     // low = pressed
-    const int key = cvin_decode_key(lines);
-    uint32_t dirs = 0, buttons = 0;
-    gamepad_t p;
-    if (cvusb_pad(0, &p)) {
-        dirs = cvusb_pad_dirs(&p);
-        buttons = p.buttons;
-    }
+// (Keypad 3 and Home are the settings page's: game_list.)
+#define DOOR_BUTTONS (GP_SOUTH | GP_EAST | GP_WEST | GP_NORTH)
+static void controls(uint8_t joy, uint8_t fire, int key, uint32_t dirs, uint32_t buttons) {
     const bool right = !(joy & 2) || (dirs & GP_RIGHT), left = !(joy & 8) || (dirs & GP_LEFT);
-    const bool door = (fire & 3) != 3 || (buttons & (GP_SOUTH | GP_EAST | GP_WEST | GP_NORTH));
+    const bool door = (fire & 3) != 3 || (buttons & DOOR_BUTTONS);
     const bool coin = key == CVIN_STAR || key == CVIN_HASH || (buttons & GP_MINUS);
     const bool start1 = key == 1 || (buttons & GP_PLUS);
     const bool start2 = key == 2;
@@ -188,11 +192,75 @@ static void controls(void) {
 // ---- the game ------------------------------------------------------------------------
 static uint32_t published, frames_at_start, us_max, pics_at_note;
 
+// ---- the settings page (lib/dips's dips_frame()) ---------------------------------------
+// The board stops while it's up. The page is a message: drawn on the canvas
+// in the scratch, where the picture keeps its state, so the picture is made
+// again from nothing afterwards.
+static void page_text(void *ctx, int col, int row, const char *s, uint8_t colour) {
+    canvas_text((canvas_t *)ctx, col * 8, row * 8, s, colour, 1);
+}
+
+static void page_open(void *ctx) { (void)ctx; }
+
+static void page_list(void *ctx) {
+    (void)ctx;
+    if (dips.dirty) {
+        canvas_init(&CANVAS);
+        dips_draw(&dips, page_text, &CANVAS);
+        mpcv_canvas(&enc, &CANVAS.px[0][0]);
+    }
+    mpcv_sound_pcm(&enc, NULL, 0);
+    list_len = mpcv_tv_frame(&enc, list);
+    while (!cvf_publish(list, list_len)) tasks();
+    published++;
+    tasks();
+}
+
+// the page closed. Changed: mappy.dip written (the card mounted again: its
+// state was in the scratch), and the board at power on with the switches
+// (mp_reset: the graphics stay as mp_init decoded them). Either way the
+// picture is made again, and the lists' count starts again.
+static void page_back(void *ctx, bool changed) {
+    (void)ctx;
+    if (changed) {
+        fs_t *fs = (fs_t *)(void *)scratch;
+        dips.saved = false;
+        if (fs_mount(fs, cvsd_read) == FS_OK) {
+            fs_set_writer(fs, cvsd_write);
+            dips.saved = dips_save(&dips, fs, dips_at, scratch + FS_ROOM);
+        }
+        mp_in.dsw1 = dips_port(&dips, 0, mp_in.dsw1);
+        mp_in.dsw2 = dips_port(&dips, 1, mp_in.dsw2);
+        mpsnd_init(roms.wave);
+        mp_reset();
+        mprun_start(&run, &enc);
+    }
+    scratch = mpcv_scratch(&scratch_n);
+    frames_at_start = cvf_frames();
+    published = 0;
+}
+
+static const dips_calls_t page_calls = {page_open, page_list, page_back};
+
 // one list: the controls, the board for the list's time, the list made,
-// then handed over as soon as core 1 takes it
+// then handed over as soon as core 1 takes it (or, keypad 3 or a pad's
+// Home, the settings page's list)
 static void game_list(void) {
     uint32_t t0 = time_us_32();
-    controls();
+    uint8_t joy, fire, lines;
+    cvf_input(&joy, &fire, &lines);                     // low = pressed
+    const int key = cvin_decode_key(lines);
+    uint32_t dirs = 0, buttons = 0;
+    gamepad_t p;
+    if (cvusb_pad(0, &p)) {
+        dirs = cvusb_pad_dirs(&p);
+        buttons = p.buttons;
+    }
+    const unsigned page = dips_keys(!(joy & 1) || (dirs & GP_UP), !(joy & 4) || (dirs & GP_DOWN),
+                                    !(joy & 8) || (dirs & GP_LEFT), !(joy & 2) || (dirs & GP_RIGHT),
+                                    (fire & 3) != 3 || (buttons & DOOR_BUTTONS), key, -1, buttons & GP_HOME);
+    if (!dips_frame(&dips, page, NULL, NULL, NULL, &page_calls, NULL)) return;
+    controls(joy, fire, key, dirs, buttons);
     list_len = mprun_list(&run, list);
     uint32_t us = time_us_32() - t0;
     if (us > us_max) us_max = us;
@@ -238,7 +306,7 @@ int main(void) {
     // (no message is drawn until they are done with: fail() draws over
     // them, and mp_init decodes the graphics before the first picture)
     fs_t *fs = (fs_t *)(void *)scratch;
-    size_t fs_room = (sizeof(fs_t) + 7) & ~(size_t)7;
+    size_t fs_room = FS_ROOM;
     mp_rom_gfx = scratch + scratch_n - MP_GFX_BYTES;
     if (fs_mount(fs, cvsd_read) != FS_OK) fail("NO FAT OR EXFAT ON THE CARD", NULL, NULL, GAME ": card didn't mount");
     cvd_stage(2);
@@ -273,9 +341,17 @@ int main(void) {
         }
         fail("PUT MAME'S MAPPY.ZIP", "IN /ARCADE ON THE CARD", l2, note);
     }
+    // the settings, from mappy.dip next to the set if it's there (MAME's
+    // defaults if not: mp.h)
+    dips_init(&dips, &mappy_dips);
+    dips_at = dips_folder(fs, MPCARD_HOME, dips_dir);
+    if (dips_load(&dips, fs, dips_at, buf)) {
+        mp_in.dsw1 = dips_port(&dips, 0, mp_in.dsw1);
+        mp_in.dsw2 = dips_port(&dips, 1, mp_in.dsw2);
+    }
     mproms_roms(&roms);
     mpsnd_init(roms.wave);
-    mp_init(&roms);                         // MAME's default switches (mp.h); decodes the graphics from the scratch
+    mp_init(&roms);                         // the switches as above; decodes the graphics from the scratch
     mpcv_prepare();
     mprun_start(&run, &enc);
     cvd_stage(4);

@@ -1,7 +1,5 @@
-Changes since 0.1.4:
+Changes since 0.1.7:
 
-- Your MAME set can go anywhere on the card now. With cart firmware 1.11 or later, the cart looks for `/ARCADE/mappy.zip`, and if it isn't there it asks you to pick the set once and remembers where it is. With older firmware it looks only in `/ARCADE` and `/MAPPY`, and at `/MAPPY.ZIP`.
-- More USB pads work: Xbox 360, Xbox One and Series pads, and the Logitech F310 in either mode. Pads that showed up but never sent their buttons work now too. The Xbox pad support is ported from OGX-Mini (MIT).
-- Fixes the full-screen flashes and most of the stray lines on consoles without the Super Game Module.
+- Keypad 3, or Home on a USB pad, opens a settings page with the arcade's DIP switches: the difficulty, the demo sounds, the bonus life, the lives and the coins. A change starts the game again. The settings are kept in `mappy.dip` next to the set, with cart firmware 1.14 or later.
 
-Source: https://github.com/plasticbugs/parrot-plugin-mappy/tree/v0.1.7
+Source: https://github.com/plasticbugs/parrot-plugin-mappy/tree/v0.1.8
