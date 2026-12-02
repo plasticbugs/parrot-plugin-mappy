@@ -1042,7 +1042,7 @@ int main(void) {
     if (getenv("PC_SCRIPT")) script_at = script = strdup(getenv("PC_SCRIPT"));
     if (getenv("PC_CARD") && (card_fd = open(getenv("PC_CARD"), O_RDWR)) < 0) { perror(getenv("PC_CARD")); return 2; }
     for (int k = 0; k < CVN_NEEDS; k++) {
-        char v[16];
+        char v[24];                     // (room for any int: GCC checks)
         snprintf(v, sizeof v, "PC_NEED%d", k);
         need_given[k] = getenv(v);
     }
