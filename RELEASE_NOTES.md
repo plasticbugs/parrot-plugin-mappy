@@ -1,5 +1,6 @@
 Changes since 0.1.7:
 
-- Keypad 3, or Home on a USB pad, opens a settings page with the arcade's DIP switches: the difficulty, the demo sounds, the bonus life, the lives and the coins. A change starts the game again. The settings are kept in `mappy.dip` next to the set, with cart firmware 1.14 or later.
+- Press 3 on the keypad, or Home on a USB pad, to open the game's settings: difficulty, demo sounds, bonus life, lives and coins. They're the DIP switches of the arcade machine. A change starts the game again, as if you had switched it off and on.
+- The settings are saved in `mappy.dip` next to your MAME set. Saving them needs cart firmware 1.14 or later. With older firmware, a change lasts until you leave the game.
 
 Source: https://github.com/plasticbugs/parrot-plugin-mappy/tree/v0.1.8
