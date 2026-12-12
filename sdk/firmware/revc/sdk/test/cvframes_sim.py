@@ -3,7 +3,8 @@
 Game Boy kernel's own bus cycles.
 
     python3 -I cvframes_sim.py PLUGIN.elf [--kernel gbkernel.bin] [--lists lists.bin]
-            [--frames N] [--bounce [--hit P]] [--publish-us N] [--seed N] [--idle] [--quiet]
+            [--frames N] [--bounce [--hit P]] [--publish-us N] [--seed N] [--idle]
+            [--mhz N] [--model M] [--quiet]
 
 The console's side is the kernel itself (gbcv/kernel/gbkernel.asm, the image
 the plugin's build made: PLUGIN.elf's folder has cvframes/gbkernel.bin),
@@ -42,6 +43,11 @@ lines and nCART may read wrong at the cart's pins, either way, for 30 ns from
 a change of the cart's byte while nCART is low, and for 30 ns from nCART's
 fall (the 74HCT245 switching the console's bus). --hit scales how often
 (1.0: cvserve_sim.py's own odds, more than the console's; 0.05 is nearer).
+
+--mhz: the system clock the plugin's loop runs at (150; the loop's ELF says
+what it was built for, cvclock.h). --model: cvserve_sim.py's bus models
+(nominal; early: nCART low while the address lines still settle, as
+docs/console-facts.md has it; slow: early, with rises up to 150 ns later).
 """
 import argparse, bisect, os, random, re as _re, struct, sys
 
@@ -65,7 +71,7 @@ class _Re:                                 # cvserve_sim.py parses each instruct
         return self.c[k]
 cs.re = _Re()
 
-T, CYCLE, NCART = cs.T, cs.CYCLE, cs.NCART
+T, NCART = cs.T, cs.NCART              # (the M33's cycle is cs.CYCLE: cs.set_mhz)
 FRAME_T = 262 * 228
 BANK = 0x4000
 
@@ -302,13 +308,13 @@ class CPU(cs.CPU):
             mn, ops, size, _ = self.code[pc]
             b = mn.split('.')[0]
             if b in ('mrs', 'cpsid', 'cpsie'):
-                self.r[15] = pc + size; self.t += CYCLE; return
+                self.r[15] = pc + size; self.t += cs.CYCLE; return
             if b == 'sbfx':
                 p = [x.strip() for x in ops.split(',')]
                 w = int(p[3][1:])
                 v = self.r[self.reg(p[1])] >> int(p[2][1:]) & ((1 << w) - 1)
                 if v >> (w - 1) & 1: v |= 0xffffffff << w & 0xffffffff
-                self.r[self.reg(p[0])] = v; self.r[15] = pc + size; self.t += CYCLE; return
+                self.r[self.reg(p[0])] = v; self.r[15] = pc + size; self.t += cs.CYCLE; return
         super().step()
 
     def rd(self, a, size=4):
@@ -330,9 +336,9 @@ def is_ctrl2(elf):
     raise SystemExit('cvframes_sim: no select mask in cvf_serve2')
 
 
-def run(elf, kernel, lists, seed, bounce=0.0, publish_us=300, quiet=False, psg_wait=29, slack=0.0, idle=False):
+def run(elf, kernel, lists, seed, bounce=0.0, publish_us=300, quiet=False, psg_wait=29, slack=0.0, idle=False, model='nominal'):
     rng = random.Random(seed)
-    bus = Bus('nominal', rng)
+    bus = Bus(model, rng)
     k = Kernel(kernel, bus, lists, rng, psg_wait, seed, idle)
     while not k.ended: k.step()
     for _ in range(40): k.step()
@@ -368,7 +374,7 @@ def run(elf, kernel, lists, seed, bounce=0.0, publish_us=300, quiet=False, psg_w
     chg = [-1e9, None]
     def mmio_r(a):
         if a == cs.SIO_IN:
-            ts = cpu.t - 2 * CYCLE         # the input synchroniser
+            ts = cpu.t - 2 * cs.CYCLE         # the input synchroniser
             v = bus.pins(ts)
             if bounce:
                 hit = False
@@ -383,8 +389,8 @@ def run(elf, kernel, lists, seed, bounce=0.0, publish_us=300, quiet=False, psg_w
         raise KeyError(hex(a))
     def mmio_w(a, v):
         assert a == cs.SIO_OUT, hex(a)
-        cpu.outs.append((cpu.t + 3 * CYCLE, v >> 16 & 0xff))
-        if chg[1] != v >> 16 & 0xff: chg[0], chg[1] = cpu.t + 3 * CYCLE, v >> 16 & 0xff
+        cpu.outs.append((cpu.t + 3 * cs.CYCLE, v >> 16 & 0xff))
+        if chg[1] != v >> 16 & 0xff: chg[0], chg[1] = cpu.t + 3 * cs.CYCLE, v >> 16 & 0xff
     cpu.mmio_r, cpu.mmio_w = mmio_r, mmio_w
 
     # core 0: list f is published publish_us after the console took list f - 1 (the first: at once)
@@ -497,8 +503,11 @@ if __name__ == '__main__':
                     help='ns a byte may be late by (0; with --bounce 30: the games\' loop, cvserve_sim.py --bounce, is up to 8 late at these odds)')
     ap.add_argument('--expect-bad', action='store_true', help="the run must find wrong bytes (the loop cvfserve.S replaces, with --bounce)")
     ap.add_argument('--idle', action='store_true', help='the controllers left alone (the bus as runs before they were pressed had it)')
+    ap.add_argument('--mhz', type=float, default=150, help='the system clock the loop runs at (150)')
+    ap.add_argument('--model', default='nominal', choices=['nominal', 'early', 'slow', 'late'])
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
+    cs.set_mhz(a.mhz)
     kpath = a.kernel or os.path.join(os.path.dirname(os.path.abspath(a.elf)), 'cvframes',
                                      *(['controller2'] if is_ctrl2(a.elf) else []), 'gbkernel.bin')
     kernel = open(kpath, 'rb').read()
@@ -508,15 +517,16 @@ if __name__ == '__main__':
     for s in ([a.seed] if a.seed is not None else range(a.seeds)):
         lists = read_lists(a.lists, a.first + s * a.frames, a.frames) if a.lists else made_up_lists(a.frames, random.Random(s + 77))
         ok, nbad, missed, extra, worst, reads, bad, new = run(a.elf, kernel, lists, s, a.hit if a.bounce else 0.0, a.publish_us, a.quiet,
-                                                              slack=a.slack if a.slack is not None else 30.0 if a.bounce else 0.0, idle=a.idle)
+                                                              slack=a.slack if a.slack is not None else 30.0 if a.bounce else 0.0, idle=a.idle,
+                                                              model=a.model)
         fails += not ok
         tot_bad += nbad; tot_reads += reads
         for kk in w: w[kk] = min(w[kk], worst[kk])
         for ts, ad, kind, m in bad:
             key = 'the kernel' if ad < 0x4000 else 'the list, $%03X-' % ((ad - 0x4000) & ~0xff)
             where[key] = where.get(key, 0) + 1
-    print('%s%s: %d cart reads, wrong bytes %d; smallest margin: opcode %.0f ns, data %.0f ns'
-          % ('cvfserve.S' if new else 'cvframes.c', ', disturbed pins' if a.bounce else '', tot_reads, tot_bad, w['m1'], w['rd']))
+    print('%s at %g MHz, %s bus%s: %d cart reads, wrong bytes %d; smallest margin: opcode %.0f ns, data %.0f ns'
+          % ('cvfserve.S' if new else 'cvframes.c', a.mhz, a.model, ', disturbed pins' if a.bounce else '', tot_reads, tot_bad, w['m1'], w['rd']))
     if where: print('  where: ' + ', '.join('%s %d' % kv for kv in sorted(where.items())))
     if a.expect_bad:
         print('cvframes_sim: %s' % ('wrong bytes, as expected of this loop' if tot_bad else 'NO wrong bytes: the model no longer shows the fault'))

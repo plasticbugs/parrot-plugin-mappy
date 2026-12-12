@@ -2,11 +2,12 @@
 """cvserve_sim.py -- core 1's game bus loop, run against a model of the
 ColecoVision bus.
 
-    python3 -I test/cvserve_sim.py ../cvplay/build/cvgames.elf [--flat] [--old] [--seed N] [--ops N] [--quiet]
+    python3 -I test/cvserve_sim.py ../cvplay/build/cvgames.elf [--flat] [--old] [--seed N] [--ops N] [--mhz N] [--quiet]
 
 It runs the firmware's own object code (objdump's disassembly of
 cv_serve_game, interpreted here with Cortex-M33 cycle counts: load or store
-2, taken branch 2, push/pop 1 + registers, the rest 1; 6.67 ns a cycle)
+2, taken branch 2, push/pop 1 + registers, the rest 1; 6.67 ns a cycle at
+150 MHz, the system clock; --mhz runs it at another, set_mhz() for a script)
 against Z80 bus cycles laid out as CVSERVE.md describes them, and checks,
 for every cart read, that the right byte was on the cart's pins from set-up
 time before the Z80 samples it, and that every select was taken, once, and
@@ -36,7 +37,7 @@ The other models were guesses made before the captures:
 """
 import argparse, bisect, random, re, subprocess, sys
 
-CYCLE = 1e9 / 150e6
+CYCLE = 1e9 / 150e6                        # one of the M33's cycles, ns: 150 MHz (set_mhz)
 T = 1e9 / 3579545
 ADDR_GPIO = [0, 1, 2, 11, 3, 10, 4, 13, 14, 5, 6, 12, 7, 9, 8]     # hw3/netlist.py: GPIO g carries A[ADDR_GPIO[g]]
 LINE_GPIO = [ADDR_GPIO.index(l) for l in range(15)]
@@ -44,6 +45,13 @@ NCART = 0x8000
 SIO_IN, SIO_OUT, TIMER = 0xd0000004, 0xd0000010, 0x400b0028
 PAGES = 0x30000000
 RET = 0xfffffff0
+
+
+def set_mhz(mhz):
+    """the system clock the object code runs at: every cycle count above is
+    timed by it (the input synchroniser's two cycles too)"""
+    global CYCLE
+    CYCLE = 1e9 / (mhz * 1e6)
 
 
 def raw(a):                                # cart address (15 bits) -> GPIO 0-14
@@ -613,7 +621,9 @@ if __name__ == '__main__':
     ap.add_argument('--busy', action='store_true', help='...with a game reading the cart all the while: no RESET')
     ap.add_argument('--phantom', action='store_true', help='...with a game that reads the cart 170 times in between: no RESET')
     ap.add_argument('--no-ramcopy', action='store_true', help="leave out code in RAM that reads $8000 and stays in RAM")
+    ap.add_argument('--mhz', type=float, default=150, help='the system clock the loop runs at (150)')
     a = ap.parse_args()
+    set_mhz(a.mhz)
     models = ['nominal'] if a.model == 'all' else [a.model]   # (early, slow, late: by name; not what the console shows)
     fails = 0
     for m in models:

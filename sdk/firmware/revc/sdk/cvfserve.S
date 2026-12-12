@@ -28,8 +28,18 @@
 // timing; sdk/test/cvframes_sim.py runs this file's object code against the
 // Game Boy kernel's own bus cycles.
 //
+// The counts below are cycles at 150 MHz. Built for a faster clock
+// (cvclock.h: cvcart_plugin ... CLOCK 200), each wait the loop makes before
+// a sample it decides on is padded with nops (PAD) to last at least as long
+// in ns as at 150 MHz: the two samples of a read, the samples that confirm a
+// select or a header read, and the waits after the loop's own byte goes out.
+// The rest of a turn, and so the byte for each address, comes sooner. At
+// 150 MHz PAD adds nothing: the object code is what it has always been.
+// CLOCK.md has the counts at 200 MHz.
+//
 //   void cvf_serve2(cvf_serve_t *s);    returns at RESET
 #include "pins.h"
+#include "cvclock.h"
 
 #if GPIO_A0 != 0 || GPIO_A1 != 1 || GPIO_A2 != 2 || GPIO_A3 != 4 || GPIO_A4 != 6 || GPIO_A5 != 9
 #error "cvfserve.S: A0-A5 on GPIO 0, 1, 2, 4, 6, 9 (the select's n)"
@@ -77,6 +87,17 @@
         .cpu cortex-m33
         .thumb
 
+// PAD c, p: where a wait at 150 MHz is c cycles of other instructions and p
+// nops, the nops that make it last at least as long at CVCART_BUS_MHZ (p at
+// 150 MHz). c is the main loop's way into the wait. A shorter way then lasts
+// longer than it did at 150 MHz. A longer one (5: into 2:) can be a little
+// shorter than it was, but never shorter than the main loop's.
+.macro PAD c, p
+    .rept (((\c) + (\p)) * CVCART_BUS_MHZ + 149) / 150 - (\c)
+        nop
+    .endr
+.endm
+
 // r0 = the pins (gpio_in); r3 = the byte for them: 9 cycles. r1, r2 scratch.
 // (r7 is the list's bank less the kernel's: A12, GPIO 11, picks: the list
 // at $9000-$9FFF, in the kernel's 8K, gbkernel.asm's LIST. The selects at
@@ -123,6 +144,7 @@ cvf_serve2:
 // The lookup for the first sample is done while waiting for the second.
 1:      ldr     r0, [r6, #GPIO_IN]          // 2
 2:      LOOKUP                              // 9
+        PAD     11, 0                       //    (the samples 11 cycles apart: 73 ns)
         ldr     r1, [r6, #GPIO_IN]          // 2
         eor     r2, r0, r1                  // 1
         lsls    r2, r2, #16                 // 1
@@ -146,14 +168,13 @@ cvf_serve2:
 // count as the pins having moved (one alone is a disturbance).
 10:     uxth    r9, r0
         movs    r10, #CONFIRM
-    .rept 6
-        nop
-    .endr
+        PAD     8, 6                        // (from the PUT's str: 14 cycles)
 15:     ldr     r1, [r6, #GPIO_IN]
         uxth    r3, r1
         cmp     r3, r9
         bne     11f
 17:     subs    r10, #1
+        PAD     8, 0                        // (a sample each 8 cycles)
         bne     15b
 // taken: n = A0-A6 (GPIO 0, 1, 2, 4, 6, 9, 10), the address less $FF80.
 // (A6 is always 1 here without CVF_CTRL2: n is 64 or more.)
@@ -193,16 +214,12 @@ cvf_serve2:
 // then another select value, that is looked at as a new one.
 14:     ldr     r0, [r6, #GPIO_IN]
         SERVE
-    .rept 12
-        nop
-    .endr
+        PAD     2, 12                       // (from SERVE's str: 14 cycles)
 18:     ldr     r0, [r6, #GPIO_IN]
         eor     r3, r0, r9
         lsls    r3, r3, #17                 // (the address: nCART may have risen)
         beq     18b                         // (nothing to put out: the byte is as it was)
-    .rept 4
-        nop
-    .endr
+        PAD     5, 4                        // (the second sample 9 cycles after the first)
         ldr     r0, [r6, #GPIO_IN]
         eor     r3, r0, r9
         lsls    r3, r3, #17
@@ -222,6 +239,7 @@ cvf_serve2:
         beq     16f
 7:
 // else look again: only two samples running count as the pins having moved
+        PAD     11, 0                       // (9 cycles after the sample that differed, 11 after a later one)
         ldr     r1, [r6, #GPIO_IN]
         uxth    r3, r1
         cmp     r3, r9
@@ -254,11 +272,12 @@ cvf_serve2:
 // second of starting that is the BIOS booting the kernel; later, RESET, and
 // serve() goes on with the handoff inside this read (both images' headers
 // are 55 AA).
-20:
+20:     PAD     11, 0                       // (from the PUT's str: 11 cycles)
     .rept HCONFIRM
         ldr     r1, [r6, #GPIO_IN]
         lsls    r3, r1, #16
         bne     29f
+        PAD     4, 0                        // (a sample each 4 cycles)
     .endr
         ldr     r2, =TIMERAWL
         ldr     r2, [r2]
