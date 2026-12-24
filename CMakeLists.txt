@@ -53,6 +53,6 @@ cvcart_features(mappy PADS CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.9 BY "Parrot Cart"
+cvcart_plugin(mappy ID parrotcart.mappy NAME "Mappy" VERSION 0.1.10 BY "Parrot Cart"
               ICON src/icon.txt README README.md FILE MAPPY.CVP
               NEEDS /ARCADE/mappy.zip USES usb-host dips)
